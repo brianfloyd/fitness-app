@@ -4,6 +4,9 @@
   "description": "Backend API for fitness daily log tracking",
   "main": "src/server.js",
   "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
@@ -31,6 +34,7 @@
     "multer": "^2.5.0",
     "nodemailer": "^10.6.1",
     "pg": "^8.11.3",
+    "web-push": "^3.6.7",
     "xlsx": "^0.18.5"
   },
   "devDependencies": {

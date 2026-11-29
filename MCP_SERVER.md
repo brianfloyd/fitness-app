@@ -14,6 +14,9 @@ The MCP server implements the **MCP Streamable HTTP transport** with **JSON-RPC 
 - Log weight and waist measurements
 - Log workouts with exercises and sets
 - Log skateboard training sessions
+- Track daily habits (morning sun + meditation)
+- Diet focus tracking (testosterone/nitric oxide support foods)
+- Manage push notification reminders
 
 ## Protocol
 
@@ -258,6 +261,125 @@ Log a skateboard training session.
 | weak_side_comfort | number | No | Comfort level 1-10 |
 | notes | string | No | Session notes |
 
+## Habit Tracking Tools
+
+### get_habit_status
+Get the morning routine habit status (sun + meditation) for a date.
+
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| date | string | No | Date (YYYY-MM-DD), defaults to today |
+
+### log_morning_sun
+Log that morning sun exposure (30 min) was completed.
+
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| date | string | No | Date (YYYY-MM-DD), defaults to today |
+| completed | boolean | No | Whether completed (default true) |
+| duration_minutes | number | No | Duration in minutes (default 30) |
+
+### log_meditation
+Log that meditation was completed.
+
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| date | string | No | Date (YYYY-MM-DD), defaults to today |
+| completed | boolean | No | Whether completed (default true) |
+| duration_minutes | number | No | Duration in minutes |
+
+### unlog_habit
+Remove/unlog a habit for a date.
+
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| date | string | No | Date (YYYY-MM-DD), defaults to today |
+| habit | string | Yes | "sun" or "meditation" |
+
+### get_habit_streak
+Get habit streak information and last 7 days.
+
+No parameters required.
+
+## Diet Focus Tools
+
+### get_diet_focus_settings
+Get diet focus settings (testosterone/NO support enabled, targets).
+
+No parameters required.
+
+### update_diet_focus_settings
+Update diet focus settings.
+
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| enabled | boolean | No | Enable diet focus features |
+| testosterone_support | boolean | No | Enable testosterone support tracking |
+| nitric_oxide_support | boolean | No | Enable nitric oxide support tracking |
+| fat_target_min | number | No | Minimum daily fat target (grams) |
+| fat_target_max | number | No | Maximum daily fat target (grams) |
+| nitrate_veg_cups_target | number | No | Target cups of nitrate vegetables |
+
+### get_diet_focus_progress
+Get daily diet focus progress (which food groups have been hit).
+
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| date | string | No | Date (YYYY-MM-DD), defaults to today |
+
+### get_diet_suggestions
+Get diet focus suggestions based on what is missing today.
+
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| date | string | No | Date (YYYY-MM-DD), defaults to today |
+
+## Notification Tools
+
+### get_notification_settings
+Get notification/reminder settings.
+
+No parameters required.
+
+### update_notification_settings
+Update notification/reminder settings.
+
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| enabled | boolean | No | Master enable/disable |
+| quiet_hours_start | string | No | Quiet hours start (HH:MM) |
+| quiet_hours_end | string | No | Quiet hours end (HH:MM) |
+| morning_routine_enabled | boolean | No | Enable morning routine reminder |
+| morning_routine_time | string | No | Morning reminder time (HH:MM) |
+| morning_routine_days | string | No | Days (0=Sun, comma-separated) |
+| workout_reminder_enabled | boolean | No | Enable workout reminder |
+| workout_reminder_time | string | No | Workout reminder time (HH:MM) |
+| protein_reminder_enabled | boolean | No | Enable protein check reminder |
+| protein_reminder_time | string | No | Protein reminder time (HH:MM) |
+| skate_reminder_enabled | boolean | No | Enable skate training reminder |
+| skate_reminder_time | string | No | Skate reminder time (HH:MM) |
+
+### send_notification
+Send a push notification to the user immediately.
+
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| title | string | Yes | Notification title |
+| body | string | Yes | Notification body text |
+| tag | string | No | Optional tag to group notifications |
+
+### get_timezone
+Get the user's configured timezone.
+
+No parameters required.
+
+### set_timezone
+Set the user's timezone.
+
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| timezone | string | Yes | IANA timezone (e.g., America/New_York) |
+
 ## Connecting as Remote MCP Server
 
 ### For Claude Desktop
@@ -298,6 +420,9 @@ Set these in your Railway project dashboard:
 | `COACH_API_KEY` | AI coach LLM API key (e.g., xAI Grok key) | No |
 | `COACH_BASE_URL` | AI coach base URL (e.g., `https://api.x.ai/v1`) | No (defaults to OpenAI) |
 | `COACH_MODEL` | AI coach model name (e.g., `grok-beta`) | No (defaults to `gpt-4o`) |
+| `VAPID_PUBLIC_KEY` | VAPID public key for Web Push notifications | No (push notifications disabled without it) |
+| `VAPID_PRIVATE_KEY` | VAPID private key for Web Push notifications | No (push notifications disabled without it) |
+| `VAPID_SUBJECT` | VAPID subject (mailto: or https:// URL) | No (defaults to `mailto:support@fit.brianfloyd.me`) |
 | `OPENAI_API_KEY` | Fallback if COACH_API_KEY not set | No |
 | `NODE_ENV` | Set to `production` | Yes |
 
@@ -399,3 +524,38 @@ Here's how an AI assistant might log a meal:
 - Set `COACH_API_KEY` (or `OPENAI_API_KEY` as fallback)
 - Optionally set `COACH_BASE_URL` for non-OpenAI providers
 - Optionally set `COACH_MODEL` to override the default model
+
+### Push notifications not working
+- Generate VAPID keys and set `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY`
+- Ensure the app is installed as a PWA (iOS requires home screen install)
+- Check that the user has granted notification permission
+
+## Generating VAPID Keys
+
+VAPID keys are required for Web Push notifications. Generate them once and store securely:
+
+```bash
+# Using npx (no install needed)
+npx web-push generate-vapid-keys
+
+# Or install globally
+npm install -g web-push
+web-push generate-vapid-keys
+```
+
+This outputs a public and private key pair. Set them in Railway:
+- `VAPID_PUBLIC_KEY` - The public key (safe to expose)
+- `VAPID_PRIVATE_KEY` - The private key (keep secret, never commit)
+- `VAPID_SUBJECT` - Optional, defaults to `mailto:support@fit.brianfloyd.me`
+
+## iOS PWA Push Notification Caveats
+
+Push notifications on iOS Safari have specific requirements:
+
+1. **Must be installed as PWA**: The user must add the app to their home screen via Safari's Share menu
+2. **iOS 16.4+**: Push notifications require iOS 16.4 or later
+3. **User gesture required**: Permission must be requested from a user action (button click)
+4. **Same origin**: The service worker and push subscription must be on the same origin
+5. **Notifications disappear**: iOS does not persist push notifications in Notification Center like Android
+
+The app handles these requirements in the notification settings UI, guiding iOS users through the installation process

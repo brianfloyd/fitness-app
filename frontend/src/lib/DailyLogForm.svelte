@@ -14,6 +14,8 @@
   import NutritionProgress from './NutritionProgress.svelte';
   import WeeklyCheckIn from './WeeklyCheckIn.svelte';
   import CoachChat from './CoachChat.svelte';
+  import HabitCheckIn from './HabitCheckIn.svelte';
+  import DietFocusProgress from './DietFocusProgress.svelte';
 
   export let mobileView = undefined;
   $: isMobile = mobileView != null;
@@ -808,6 +810,7 @@
     <!-- Mobile views -->
     {#if mobileView === 'home' || mobileView === 'settings'}
       <div class="mobile-home">
+        <HabitCheckIn date={selectedDate} />
         <DayCounter
           {dayNumber}
           {totalDays}
@@ -925,6 +928,7 @@
               proteinMin={proteinTargetMin}
               proteinMax={proteinTargetMax}
             />
+            <DietFocusProgress date={selectedDate} foodMacros={foodMacros} />
           </div>
         </div>
       </div>
@@ -1003,6 +1007,9 @@
   {:else}
     <!-- Desktop layout -->
     <DayCounter {dayNumber} {totalDays} onPrevious={navigateToPreviousDay} onNext={navigateToNextDay} volume={totalWorkoutVolume} calories={totalCalories} caloriesExpended={headerCaloriesExpended} protein={foodMacros.protein || 0} zoneMinutes={headerZoneMinutes} steps={headerSteps} {programPhase} />
+    
+    <!-- Habit check-in -->
+    <HabitCheckIn date={selectedDate} />
     
     <!-- Quick action buttons -->
     <div class="quick-actions">
@@ -1238,6 +1245,7 @@
                 proteinMin={proteinTargetMin}
                 proteinMax={proteinTargetMax}
               />
+              <DietFocusProgress date={selectedDate} foodMacros={foodMacros} />
             </div>
           </div>
 

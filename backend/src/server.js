@@ -16,6 +16,9 @@ import profilesRoutes from './routes/profiles.js';
 import authRoutes from './routes/auth.js';
 import coachRoutes from './routes/coach.js';
 import mcpRoutes from './mcp/server.js';
+import habitsRoutes from './routes/habits.js';
+import dietFocusRoutes from './routes/dietFocus.js';
+import notificationsRoutes, { sendScheduledReminders } from './routes/notifications.js';
 
 dotenv.config();
 
@@ -78,6 +81,9 @@ app.use('/api/profiles', profilesRoutes);
 app.use('/api/auth', authRoutes);
 app.use('/api/coach', coachRoutes);
 app.use('/api/mcp', mcpRoutes);
+app.use('/api/habits', requireProfileId, habitsRoutes);
+app.use('/api/diet-focus', requireProfileId, dietFocusRoutes);
+app.use('/api/notifications', requireProfileId, notificationsRoutes);
 
 // Health check
 app.get('/health', (req, res) => {
@@ -97,6 +103,16 @@ runMigrations()
   .then(() => {
     app.listen(PORT, () => {
       console.log(`Server running on port ${PORT}`);
+      
+      // Start scheduled reminder checker (runs every minute)
+      // This is a simple in-process scheduler that works on Railway without needing cron
+      setInterval(() => {
+        sendScheduledReminders().catch(err => {
+          console.error('Scheduled reminders error:', err);
+        });
+      }, 60 * 1000); // Every 60 seconds
+      
+      console.log('[scheduler] Reminder scheduler started (checks every minute)');
     });
   })
   .catch((e) => {
