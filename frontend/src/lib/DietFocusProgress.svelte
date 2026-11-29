@@ -119,7 +119,7 @@
           <div class="suggestions">
             <div class="suggestions-header">Suggestions:</div>
             {#each suggestions.slice(0, 3) as suggestion}
-              <div class="suggestion">{suggestion}</div>
+              <div class="suggestion">{typeof suggestion === 'string' ? suggestion : suggestion.message}</div>
             {/each}
           </div>
         {/if}
