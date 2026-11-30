@@ -423,6 +423,7 @@ Set these in your Railway project dashboard:
 | `VAPID_PUBLIC_KEY` | VAPID public key for Web Push notifications | No (push notifications disabled without it) |
 | `VAPID_PRIVATE_KEY` | VAPID private key for Web Push notifications | No (push notifications disabled without it) |
 | `VAPID_SUBJECT` | VAPID subject (mailto: or https:// URL) | No (defaults to `mailto:support@fit.brianfloyd.me`) |
+| `SCHEDULER_SECRET` | Shared secret for `POST /api/internal/reminders/run` | No (endpoint stays disabled) |
 | `OPENAI_API_KEY` | Fallback if COACH_API_KEY not set | No |
 | `NODE_ENV` | Set to `production` | Yes |
 
@@ -504,6 +505,14 @@ Here's how an AI assistant might log a meal:
 ```
 
 **AI responds:** "Logged! Your lunch: 6oz grilled chicken breast (219 cal, 46g protein) and 1 cup brown rice (216 cal, 5g protein). Today's total: 1,850 calories, 145g protein."
+
+## Reminder scheduler
+
+The web process checks reminders every minute. Quiet hours are a half-open range `[quiet_hours_start, quiet_hours_end)`, so a morning reminder at exactly 07:00 still fires when quiet hours end at 07:00. Times are normalized to `HH:MM` in 00–23 (including `24:00` from `hour12: false`). A reminder sends if local time is at or up to 30 minutes after its time and it has not already been sent that local day, so a Railway restart does not skip 7:00 AM as long as the process is up inside that window.
+
+`notification_log.sent_at` is `timestamptz`. "Already sent today" uses `(sent_at AT TIME ZONE <profile timezone>)::date`, which is the profile's calendar date, not the database UTC date.
+
+For a durable trigger with no paid add-on, set `SCHEDULER_SECRET` and have any free cron POST `https://<your-host>/api/internal/reminders/run` with header `X-Scheduler-Secret`. The route returns 503 until the secret is set.
 
 ## Troubleshooting
 

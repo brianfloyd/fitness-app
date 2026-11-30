@@ -278,25 +278,26 @@ router.get('/suggestions', async (req, res) => {
     const suggestions = [];
     
     if (progress.zinc_sources < 1) {
-      suggestions.push({ category: 'zinc', message: 'Add zinc: beef, chicken, eggs, or pumpkin seeds' });
+      suggestions.push('Add zinc: beef, chicken, eggs, or pumpkin seeds');
     }
-    if (progress.vitamin_d_sources < 1) {
-      suggestions.push({ category: 'vitamin_d', message: 'Add vitamin D: salmon, sardines, or eggs' });
+    if (progress.vitamin_d_sources < 1 && progress.healthy_fats < 1) {
+      suggestions.push('Add vitamin D and healthy fat: salmon, eggs, olive oil, or avocado');
+    } else if (progress.vitamin_d_sources < 1) {
+      suggestions.push('Add vitamin D: salmon, sardines, or eggs');
+    } else if (progress.healthy_fats < 1) {
+      suggestions.push('Add healthy fats: olive oil, avocado, or salmon');
     }
     if (progress.magnesium_sources < 1) {
-      suggestions.push({ category: 'magnesium', message: 'Add magnesium: pumpkin seeds, almonds, spinach, or dark chocolate' });
-    }
-    if (progress.healthy_fats < 1) {
-      suggestions.push({ category: 'healthy_fat', message: 'Add healthy fats: olive oil, avocado, or salmon' });
+      suggestions.push('Add magnesium: pumpkin seeds, almonds, spinach, or dark chocolate');
     }
     if (progress.nitrate_vegetables < 1) {
-      suggestions.push({ category: 'nitrate_veg', message: 'Add nitrate veggies: arugula, spinach, beets, or celery (aim for 2-3 cups)' });
+      suggestions.push('Add nitrate veg: arugula, spinach, beets, or celery (aim for 2-3 cups)');
     }
     if (progress.citrulline_sources < 1) {
-      suggestions.push({ category: 'citrulline', message: 'Add citrulline: watermelon' });
+      suggestions.push('Add citrulline: watermelon');
     }
     if (progress.garlic_berries < 1) {
-      suggestions.push({ category: 'garlic_berries', message: 'Add garlic or berries for extra support' });
+      suggestions.push('Add garlic or berries for extra support');
     }
     
     res.json({ date: targetDate, suggestions, progress });

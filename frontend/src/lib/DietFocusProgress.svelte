@@ -1,9 +1,11 @@
 <script>
   import { onMount } from 'svelte';
-  import { getDietFocusProgress, getDietFocusSuggestions, getDietFocusSettings } from './api.js';
+  import { getDietFocusSettings, getFoodFocusTags } from './api.js';
+  import { progressFromFoods, tagsFromApi, FALLBACK_TAGS } from './dietFocusMatch.js';
   
   export let date = null;
   export let foodMacros = { fat: 0 };
+  export let foods = [];
   
   let loading = true;
   let settings = {
@@ -23,30 +25,28 @@
     garlic_berries: 0,
     total_fat_grams: 0,
   };
-  let suggestions = [];
-  let expanded = false;
+  let tagRows = FALLBACK_TAGS;
+  let expanded = true;
   
   const focusGroups = [
-    { key: 'zinc_sources', label: 'Zinc', emoji: '🥩', desc: 'beef, chicken, eggs, pumpkin seeds' },
-    { key: 'vitamin_d_sources', label: 'Vit D', emoji: '🐟', desc: 'salmon, sardines, eggs' },
-    { key: 'magnesium_sources', label: 'Mag', emoji: '🥜', desc: 'pumpkin seeds, almonds, spinach, dark chocolate' },
-    { key: 'healthy_fats', label: 'Fats', emoji: '🥑', desc: 'olive oil, avocado, salmon' },
-    { key: 'nitrate_vegetables', label: 'NO Veg', emoji: '🥬', desc: 'arugula, spinach, beets, celery' },
-    { key: 'citrulline_sources', label: 'Citrul', emoji: '🍉', desc: 'watermelon' },
-    { key: 'garlic_berries', label: 'Garlic/Berry', emoji: '🧄', desc: 'garlic, blueberries, strawberries' },
+    { id: 'zinc', label: 'Zinc', emoji: '🥩', desc: 'beef, chicken, eggs, pumpkin seeds', hit: (p) => p.zinc_sources > 0, suggestion: 'Add zinc: beef, chicken, eggs, or pumpkin seeds' },
+    { id: 'vitamin_d_fat', label: 'Vitamin D & fat', emoji: '🥚', desc: 'salmon, eggs, olive oil, avocado', hit: (p) => p.vitamin_d_sources > 0 || p.healthy_fats > 0, suggestion: 'Add vitamin D and healthy fat: salmon, eggs, olive oil, or avocado' },
+    { id: 'magnesium', label: 'Magnesium', emoji: '🥜', desc: 'pumpkin seeds, almonds, spinach, dark chocolate', hit: (p) => p.magnesium_sources > 0, suggestion: 'Add magnesium: pumpkin seeds, almonds, spinach, or dark chocolate' },
+    { id: 'nitrate', label: 'Nitrate veg', emoji: '🥬', desc: 'arugula, spinach, beets, celery', hit: (p) => p.nitrate_vegetables > 0, suggestion: 'Add nitrate veg: arugula, spinach, beets, or celery (aim for 2-3 cups)' },
+    { id: 'citrulline', label: 'Citrulline', emoji: '🍉', desc: 'watermelon', hit: (p) => p.citrulline_sources > 0, suggestion: 'Add citrulline: watermelon' },
+    { id: 'garlic', label: 'Garlic & berries', emoji: '🧄', desc: 'garlic, blueberries, strawberries', hit: (p) => p.garlic_berries > 0, suggestion: 'Add garlic or berries for extra support' },
   ];
   
   async function loadData() {
     try {
       loading = true;
-      const [settingsData, progressData, suggestionsData] = await Promise.all([
+      const [settingsData, tagsData] = await Promise.all([
         getDietFocusSettings(),
-        getDietFocusProgress(date),
-        getDietFocusSuggestions(date),
+        getFoodFocusTags(),
       ]);
       settings = settingsData;
-      progress = progressData;
-      suggestions = suggestionsData.suggestions || [];
+      const rows = tagsFromApi(tagsData.tags);
+      if (rows.length) tagRows = rows;
     } catch (err) {
       console.error('Error loading diet focus:', err);
     } finally {
@@ -58,6 +58,8 @@
     loadData();
   }
   
+  $: progress = progressFromFoods(foods, tagRows);
+  $: suggestions = focusGroups.filter((g) => !g.hit(progress)).map((g) => g.suggestion);
   $: fatGrams = foodMacros?.fat || progress.total_fat_grams || 0;
   $: fatStatus = (() => {
     if (fatGrams >= settings.fat_target_min && fatGrams <= settings.fat_target_max) return 'on-target';
@@ -66,7 +68,7 @@
     return 'high';
   })();
   
-  $: completedGroups = focusGroups.filter(g => progress[g.key] > 0).length;
+  $: completedGroups = focusGroups.filter((g) => g.hit(progress)).length;
   $: totalGroups = focusGroups.length;
   
   onMount(() => {
@@ -105,10 +107,10 @@
       <div class="focus-content">
         <div class="focus-groups">
           {#each focusGroups as group}
-            <div class="focus-group" class:hit={progress[group.key] > 0} title={group.desc}>
+            <div class="focus-group" class:hit={group.hit(progress)} title={group.desc}>
               <span class="group-emoji">{group.emoji}</span>
               <span class="group-label">{group.label}</span>
-              {#if progress[group.key] > 0}
+              {#if group.hit(progress)}
                 <span class="group-check">✓</span>
               {/if}
             </div>
@@ -119,7 +121,7 @@
           <div class="suggestions">
             <div class="suggestions-header">Suggestions:</div>
             {#each suggestions.slice(0, 3) as suggestion}
-              <div class="suggestion">{typeof suggestion === 'string' ? suggestion : suggestion.message}</div>
+              <div class="suggestion">{suggestion}</div>
             {/each}
           </div>
         {/if}
@@ -240,14 +242,15 @@
   .focus-group {
     display: flex;
     align-items: center;
-    gap: 2px;
+    gap: 4px;
     padding: 4px 8px;
     background: var(--surface-elevated);
     border: 1px solid var(--border);
     border-radius: var(--border-radius-sm);
-    font-size: 0.7rem;
+    font-size: 0.75rem;
     color: var(--text-muted);
     cursor: help;
+    white-space: nowrap;
   }
   
   .focus-group.hit {

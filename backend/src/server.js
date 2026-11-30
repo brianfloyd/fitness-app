@@ -1,5 +1,6 @@
 import express from 'express';
 import cors from 'cors';
+import crypto from 'crypto';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { existsSync } from 'fs';
@@ -90,6 +91,29 @@ app.get('/health', (req, res) => {
   res.json({ status: 'ok' });
 });
 
+// Optional durable trigger for the reminder scheduler. No paid add-on:
+// any free cron can POST here with X-Scheduler-Secret. Refuses to run if the secret is unset.
+app.post('/api/internal/reminders/run', async (req, res) => {
+  const secret = process.env.SCHEDULER_SECRET;
+  if (!secret) {
+    return res.status(503).json({ error: 'SCHEDULER_SECRET is not set' });
+  }
+  const provided = req.get('x-scheduler-secret') || '';
+  const a = Buffer.from(provided);
+  const b = Buffer.from(secret);
+  const matches = a.length === b.length && crypto.timingSafeEqual(a, b);
+  if (!matches) {
+    return res.status(401).json({ error: 'Unauthorized' });
+  }
+  try {
+    await sendScheduledReminders();
+    res.json({ ok: true });
+  } catch (error) {
+    console.error('Scheduler endpoint error:', error);
+    res.status(500).json({ error: 'Scheduler run failed' });
+  }
+});
+
 // Serve frontend static build in production
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const frontendDist = path.join(__dirname, '../../frontend/dist');
@@ -104,15 +128,21 @@ runMigrations()
     app.listen(PORT, () => {
       console.log(`Server running on port ${PORT}`);
       
-      // Start scheduled reminder checker (runs every minute)
-      // This is a simple in-process scheduler that works on Railway without needing cron
+      // In-process check every 60s. Railway can restart the web service, so an exact-minute
+      // tick can be missed. sendScheduledReminders uses a 30-minute catch-up window and
+      // skips a reminder already sent today in the profile timezone, so a restart still
+      // delivers the 7:00 AM reminder if the process is up within 30 minutes.
+      // Quiet hours are [start, end): a reminder at exactly quiet_hours_end (default 07:00) fires.
+      // Durable trigger without a paid add-on: set SCHEDULER_SECRET and point a free cron
+      // (or a second Railway cron service on the same project) at
+      // POST /api/internal/reminders/run with header X-Scheduler-Secret.
       setInterval(() => {
         sendScheduledReminders().catch(err => {
           console.error('Scheduled reminders error:', err);
         });
-      }, 60 * 1000); // Every 60 seconds
+      }, 60 * 1000);
       
-      console.log('[scheduler] Reminder scheduler started (checks every minute)');
+      console.log('[scheduler] Reminder scheduler started (checks every minute, 30-minute catch-up)');
     });
   })
   .catch((e) => {

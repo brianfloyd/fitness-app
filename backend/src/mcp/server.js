@@ -14,6 +14,7 @@
 import express from 'express';
 import bcrypt from 'bcryptjs';
 import pool from '../db/connection.js';
+import { syncDietFocusFromFoods } from '../lib/dietFocusSync.js';
 
 const router = express.Router();
 
@@ -756,6 +757,9 @@ async function logFood(profileId, params) {
     'UPDATE daily_logs SET foods = $1, updated_at = CURRENT_TIMESTAMP WHERE profile_id = $2 AND date = $3',
     [JSON.stringify(foods), profileId, logDate]
   );
+  syncDietFocusFromFoods(profileId, logDate, foods).catch((err) => {
+    console.error('Diet focus sync failed:', err.message);
+  });
   
   return {
     logged: foodEntry,
@@ -888,6 +892,9 @@ async function updateFoodEntry(profileId, params) {
     'UPDATE daily_logs SET foods = $1, updated_at = CURRENT_TIMESTAMP WHERE profile_id = $2 AND date = $3',
     [JSON.stringify(foods), profileId, date]
   );
+  syncDietFocusFromFoods(profileId, date, foods).catch((err) => {
+    console.error('Diet focus sync failed:', err.message);
+  });
   
   return { updated: entry, date, index: entry_index };
 }
@@ -928,6 +935,9 @@ async function deleteFoodEntry(profileId, params) {
     'UPDATE daily_logs SET foods = $1, updated_at = CURRENT_TIMESTAMP WHERE profile_id = $2 AND date = $3',
     [JSON.stringify(foods), profileId, date]
   );
+  syncDietFocusFromFoods(profileId, date, foods).catch((err) => {
+    console.error('Diet focus sync failed:', err.message);
+  });
   
   return { deleted, date, remaining_entries: foods.length };
 }

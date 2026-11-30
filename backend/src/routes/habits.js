@@ -81,13 +81,31 @@ router.post('/', async (req, res) => {
       `INSERT INTO daily_habits (
         profile_id, date, sun_completed, sun_completed_at, sun_duration_minutes,
         meditation_completed, meditation_completed_at, meditation_duration_minutes, notes
-      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+      ) VALUES (
+        $1, $2,
+        COALESCE($3::boolean, FALSE),
+        CASE WHEN $3::boolean IS TRUE THEN $4::timestamptz ELSE NULL::timestamptz END,
+        COALESCE($5::int, 30),
+        COALESCE($6::boolean, FALSE),
+        CASE WHEN $6::boolean IS TRUE THEN $7::timestamptz ELSE NULL::timestamptz END,
+        $8::int, $9
+      )
       ON CONFLICT (profile_id, date) DO UPDATE SET
-        sun_completed = COALESCE($3, daily_habits.sun_completed),
-        sun_completed_at = CASE WHEN $3 = TRUE AND daily_habits.sun_completed = FALSE THEN $4 ELSE daily_habits.sun_completed_at END,
-        sun_duration_minutes = COALESCE($5, daily_habits.sun_duration_minutes),
-        meditation_completed = COALESCE($6, daily_habits.meditation_completed),
-        meditation_completed_at = CASE WHEN $6 = TRUE AND daily_habits.meditation_completed = FALSE THEN $7 ELSE daily_habits.meditation_completed_at END,
+        sun_completed = CASE WHEN $3::boolean IS NULL THEN daily_habits.sun_completed ELSE $3::boolean END,
+        sun_completed_at = CASE
+          WHEN $3::boolean IS NULL THEN daily_habits.sun_completed_at
+          WHEN $3::boolean IS TRUE AND COALESCE(daily_habits.sun_completed, FALSE) = FALSE THEN $4::timestamptz
+          WHEN $3::boolean IS FALSE THEN NULL
+          ELSE daily_habits.sun_completed_at
+        END,
+        sun_duration_minutes = COALESCE($5::int, daily_habits.sun_duration_minutes),
+        meditation_completed = CASE WHEN $6::boolean IS NULL THEN daily_habits.meditation_completed ELSE $6::boolean END,
+        meditation_completed_at = CASE
+          WHEN $6::boolean IS NULL THEN daily_habits.meditation_completed_at
+          WHEN $6::boolean IS TRUE AND COALESCE(daily_habits.meditation_completed, FALSE) = FALSE THEN $7::timestamptz
+          WHEN $6::boolean IS FALSE THEN NULL
+          ELSE daily_habits.meditation_completed_at
+        END,
         meditation_duration_minutes = COALESCE($8, daily_habits.meditation_duration_minutes),
         notes = COALESCE($9, daily_habits.notes),
         updated_at = CURRENT_TIMESTAMP

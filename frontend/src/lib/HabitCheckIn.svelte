@@ -14,11 +14,27 @@
     sun_completed_at: null,
     meditation_completed_at: null,
   };
+  function placeholderWeek() {
+    const days = [];
+    for (let i = 6; i >= 0; i--) {
+      const d = new Date();
+      d.setDate(d.getDate() - i);
+      const dateStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      days.push({
+        date: dateStr,
+        sun_completed: false,
+        meditation_completed: false,
+        both_completed: false,
+      });
+    }
+    return days;
+  }
+
   let streak = {
     current_streak: 0,
-    last_7_days: [],
+    last_7_days: placeholderWeek(),
   };
-  let showWeekView = false;
+  let showWeekView = true;
   
   async function loadHabits() {
     try {
@@ -28,7 +44,9 @@
         getHabitStreak(),
       ]);
       habits = habitsData;
-      streak = streakData;
+      if (streakData?.last_7_days?.length) {
+        streak = streakData;
+      }
     } catch (err) {
       console.error('Error loading habits:', err);
     } finally {
@@ -88,7 +106,7 @@
   });
 </script>
 
-<div class="habit-check-in">
+<div class="habit-check-in" id="morning-routine">
   <div class="habit-header">
     <h4 class="habit-title">
       <svg class="habit-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -175,11 +193,11 @@
 
 <style>
   .habit-check-in {
-    padding: var(--spacing-sm);
-    background: var(--surface);
-    border: 1px solid var(--border);
+    padding: var(--spacing-md);
+    background: linear-gradient(135deg, rgba(245, 158, 11, 0.08) 0%, rgba(16, 185, 129, 0.08) 100%);
+    border: 2px solid rgba(245, 158, 11, 0.3);
     border-radius: var(--border-radius);
-    margin-bottom: var(--spacing-sm);
+    margin-bottom: var(--spacing-md);
   }
   
   .habit-header {

@@ -1,6 +1,13 @@
 import express from 'express';
 import webpush from 'web-push';
 import pool from '../db/connection.js';
+import {
+  normalizeTime,
+  shouldFireReminder,
+  formatTimeInTimezone,
+  formatDateInTimezone,
+  dayIndexInTimezone,
+} from '../lib/reminderSchedule.js';
 
 const router = express.Router();
 
@@ -21,26 +28,12 @@ if (VAPID_PUBLIC_KEY && VAPID_PRIVATE_KEY) {
   console.warn('[notifications] VAPID keys not configured. Set VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY.');
 }
 
-function getTodayLocal(timezone = 'America/Denver') {
-  const d = new Date();
-  const formatter = new Intl.DateTimeFormat('en-CA', { timeZone: timezone, year: 'numeric', month: '2-digit', day: '2-digit' });
-  return formatter.format(d);
+function getTodayLocal(timezone = 'America/Denver', now = new Date()) {
+  return formatDateInTimezone(now, timezone);
 }
 
-function getCurrentTimeInTimezone(timezone = 'America/Denver') {
-  const d = new Date();
-  const formatter = new Intl.DateTimeFormat('en-US', { 
-    timeZone: timezone, 
-    hour: '2-digit', 
-    minute: '2-digit',
-    hour12: false 
-  });
-  return formatter.format(d);
-}
-
-function getDayOfWeekInTimezone(timezone = 'America/Denver') {
-  const d = new Date();
-  return d.toLocaleString('en-US', { timeZone: timezone, weekday: 'short' });
+function getCurrentTimeInTimezone(timezone = 'America/Denver', now = new Date()) {
+  return formatTimeInTimezone(now, timezone);
 }
 
 async function getProfileTimezone(profileId) {
@@ -448,33 +441,45 @@ export async function sendScheduledReminders() {
     
     for (const profile of profilesResult.rows) {
       const timezone = profile.timezone || 'America/Denver';
-      const currentTime = getCurrentTimeInTimezone(timezone);
-      const currentHour = currentTime.split(':')[0];
-      const currentMinute = currentTime.split(':')[1];
-      const currentTimeStr = `${currentHour}:${currentMinute}`;
-      const today = getTodayLocal(timezone);
-      const dayOfWeek = new Date().toLocaleString('en-US', { timeZone: timezone, weekday: 'short' });
-      const dayIndex = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(dayOfWeek);
+      const now = new Date();
+      const currentTime = getCurrentTimeInTimezone(timezone, now);
+      const today = getTodayLocal(timezone, now);
+      const dayIndex = dayIndexInTimezone(now, timezone);
+      
+      const quietStart = normalizeTime(profile.quiet_hours_start) || '22:00';
+      const quietEnd = normalizeTime(profile.quiet_hours_end) || '07:00';
       
       const checkReminder = async (enabled, time, type, days, title, body) => {
         if (!enabled) return;
         
-        const reminderTime = time?.substring(0, 5);
-        if (currentTimeStr !== reminderTime) return;
-        
+        let dayAllowed = true;
         if (days) {
-          const allowedDays = days.split(',').map(d => parseInt(d.trim()));
-          if (!allowedDays.includes(dayIndex)) return;
+          const allowedDays = days.split(',').map(d => parseInt(d.trim(), 10));
+          dayAllowed = allowedDays.includes(dayIndex);
         }
         
-        const alreadySent = await pool.query(
+        if (!shouldFireReminder({
+          currentTime,
+          reminderTime: time,
+          quietStart,
+          quietEnd,
+          alreadySent: false,
+          dayAllowed,
+        })) {
+          return;
+        }
+        
+        // sent_at is timestamptz. AT TIME ZONE converts that instant into the
+        // profile's zone; ::date is the local calendar day. This matches `today`,
+        // which is also formatted in that zone. Do not use DATE(sent_at) alone:
+        // that is the database session's date (UTC on Railway).
+        const alreadySentResult = await pool.query(
           `SELECT id FROM notification_log 
-           WHERE profile_id = $1 AND reminder_type = $2 
-           AND DATE(sent_at AT TIME ZONE $3) = $4`,
+           WHERE profile_id = $1 AND reminder_type = $2 AND status = 'sent'
+           AND (sent_at AT TIME ZONE $3)::date = $4::date`,
           [profile.id, type, timezone, today]
         );
-        
-        if (alreadySent.rows.length > 0) return;
+        if (alreadySentResult.rows.length > 0) return;
         
         const subsResult = await pool.query(
           `SELECT endpoint, p256dh, auth FROM push_subscriptions WHERE profile_id = $1`,

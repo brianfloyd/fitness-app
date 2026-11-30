@@ -22,6 +22,7 @@ const MIGRATIONS = [
   { name: 'add_program_settings.sql', path: join(root, 'database/migrations/add_program_settings.sql') },
   { name: 'add_api_tokens.sql', path: join(root, 'database/migrations/add_api_tokens.sql') },
   { name: 'add_habits_and_notifications.sql', path: join(root, 'database/migrations/add_habits_and_notifications.sql') },
+  { name: 'notification_log_timestamptz.sql', path: join(root, 'database/migrations/notification_log_timestamptz.sql') },
 ];
 
 /**

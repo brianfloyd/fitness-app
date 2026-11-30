@@ -65,6 +65,11 @@
   
   $: selectedDays = settings.morning_routine_days ? settings.morning_routine_days.split(',') : [];
   
+  function hhmm(value, fallback) {
+    if (!value) return fallback;
+    return String(value).slice(0, 5);
+  }
+
   function toggleDay(day) {
     const daySet = new Set(selectedDays);
     if (daySet.has(day)) {
@@ -115,7 +120,16 @@
         vapidPublicKey = vapidData.publicKey;
       }
       
-      settings = settingsData;
+      settings = {
+        ...settings,
+        ...settingsData,
+        quiet_hours_start: hhmm(settingsData.quiet_hours_start, '22:00'),
+        quiet_hours_end: hhmm(settingsData.quiet_hours_end, '07:00'),
+        morning_routine_time: hhmm(settingsData.morning_routine_time, '07:00'),
+        workout_reminder_time: hhmm(settingsData.workout_reminder_time, '17:00'),
+        protein_reminder_time: hhmm(settingsData.protein_reminder_time, '20:00'),
+        skate_reminder_time: hhmm(settingsData.skate_reminder_time, '08:00'),
+      };
       timezone = timezoneData.timezone || 'America/Denver';
     } catch (err) {
       console.error('Error loading notification settings:', err);
@@ -197,8 +211,6 @@
   }
   
   async function handleSettingsChange() {
-    if (!settings.enabled) return;
-    
     try {
       saving = true;
       error = null;
@@ -270,9 +282,9 @@
     
     {#if !vapidConfigured}
       <div class="warning-message">
-        Push notifications are not configured on the server. Contact the administrator.
+        Push delivery is not configured on the server yet (VAPID keys). You can still set timezone, reminders, and quiet hours. A reminder set for exactly when quiet hours end, such as 7:00 AM, is allowed to fire.
       </div>
-    {:else}
+    {/if}
       {#if isIOS && !isPWA}
         <div class="ios-notice">
           <strong>iOS Users:</strong> To receive notifications, you need to install this app to your home screen first:
@@ -291,7 +303,7 @@
             type="button" 
             class="enable-btn"
             on:click={requestPermission}
-            disabled={saving || (isIOS && !isPWA)}
+            disabled={saving || !vapidConfigured || (isIOS && !isPWA)}
           >
             {saving ? 'Enabling...' : '🔔 Enable Notifications'}
           </button>
@@ -318,7 +330,6 @@
         {/if}
       </div>
       
-      {#if settings.enabled}
         <div class="settings-section">
           <h4>Timezone</h4>
           <select bind:value={timezone} on:change={handleTimezoneChange}>
@@ -450,8 +461,6 @@
             </label>
           </div>
         </div>
-      {/if}
-    {/if}
   {/if}
 </div>
 

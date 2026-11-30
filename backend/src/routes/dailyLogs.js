@@ -2,6 +2,7 @@ import express from 'express';
 import multer from 'multer';
 import pool from '../db/connection.js';
 import { syncBodyToFitbit } from './fitbit.js';
+import { syncDietFocusFromFoods } from '../lib/dietFocusSync.js';
 
 const router = express.Router();
 
@@ -285,6 +286,11 @@ router.post('/', upload.single('photo'), async (req, res) => {
       console.log('[logs] POST saved', { profileId, date: row?.date, weight: row?.weight, fat_percent: row?.fat_percent });
     }
     syncBodyToFitbit(profileId, row?.date, row?.weight, row?.fat_percent).catch(() => {});
+    if (foods != null) {
+      syncDietFocusFromFoods(profileId, logDate, foods).catch((err) => {
+        console.error('Diet focus sync failed:', err.message);
+      });
+    }
     res.json({
       ...result.rows[0],
       total_days: totalDays,
@@ -362,6 +368,11 @@ router.put('/:date', upload.single('photo'), async (req, res) => {
     const totalDays = settingsResult.rows[0]?.total_days || 84;
     const row = result.rows[0];
     syncBodyToFitbit(profileId, row?.date, row?.weight, row?.fat_percent).catch(() => {});
+    if (foods != null) {
+      syncDietFocusFromFoods(profileId, date, foods).catch((err) => {
+        console.error('Diet focus sync failed:', err.message);
+      });
+    }
     res.json({
       ...row,
       total_days: totalDays,
