@@ -14,6 +14,8 @@
   import NutritionProgress from './NutritionProgress.svelte';
   import WeeklyCheckIn from './WeeklyCheckIn.svelte';
   import CoachChat from './CoachChat.svelte';
+  import HabitCheckIn from './HabitCheckIn.svelte';
+  import DietFocusProgress from './DietFocusProgress.svelte';
 
   export let mobileView = undefined;
   $: isMobile = mobileView != null;
@@ -808,6 +810,7 @@
     <!-- Mobile views -->
     {#if mobileView === 'home' || mobileView === 'settings'}
       <div class="mobile-home">
+        <HabitCheckIn date={selectedDate} />
         <DayCounter
           {dayNumber}
           {totalDays}
@@ -925,6 +928,7 @@
               proteinMin={proteinTargetMin}
               proteinMax={proteinTargetMax}
             />
+            <DietFocusProgress date={selectedDate} foodMacros={foodMacros} {foods} />
           </div>
         </div>
       </div>
@@ -1019,6 +1023,7 @@
     <div class="form-layout">
         <!-- Left Column: Photo, Date, Body Composition, and Sleep -->
         <div class="left-column">
+          <HabitCheckIn date={selectedDate} />
           <div class="card photo-card">
             <div class="photo-section-header">
               <h3 class="section-header">
@@ -1238,6 +1243,7 @@
                 proteinMin={proteinTargetMin}
                 proteinMax={proteinTargetMax}
               />
+              <DietFocusProgress date={selectedDate} foodMacros={foodMacros} {foods} />
             </div>
           </div>
 
@@ -2006,6 +2012,11 @@
     height: calc(100svh - 92px - env(safe-area-inset-top) - 2 * env(safe-area-inset-bottom));
     max-height: calc(100svh - 92px - env(safe-area-inset-top) - 2 * env(safe-area-inset-bottom));
     overflow: hidden;
+  }
+
+  .mobile-home :global(.habit-check-in) {
+    flex-shrink: 0;
+    margin-bottom: 2px;
   }
 
   .mobile-home :global(.day-counter) {

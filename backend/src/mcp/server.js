@@ -14,6 +14,7 @@
 import express from 'express';
 import bcrypt from 'bcryptjs';
 import pool from '../db/connection.js';
+import { syncDietFocusFromFoods } from '../lib/dietFocusSync.js';
 
 const router = express.Router();
 
@@ -77,6 +78,168 @@ async function authenticateToken(req, res, next) {
 
 // Tool definitions for MCP
 const TOOLS = [
+  // Habit tools
+  {
+    name: 'get_habit_status',
+    description: 'Get the morning routine habit status (sun + meditation) for a date',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        date: { type: 'string', description: 'Date in YYYY-MM-DD format (defaults to today)' },
+      },
+    },
+  },
+  {
+    name: 'log_morning_sun',
+    description: 'Log that morning sun exposure (30 min) was completed for a date',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        date: { type: 'string', description: 'Date in YYYY-MM-DD format (defaults to today)' },
+        completed: { type: 'boolean', description: 'Whether sun exposure was completed (default true)' },
+        duration_minutes: { type: 'number', description: 'Duration in minutes (default 30)' },
+      },
+    },
+  },
+  {
+    name: 'log_meditation',
+    description: 'Log that meditation was completed for a date',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        date: { type: 'string', description: 'Date in YYYY-MM-DD format (defaults to today)' },
+        completed: { type: 'boolean', description: 'Whether meditation was completed (default true)' },
+        duration_minutes: { type: 'number', description: 'Duration in minutes' },
+      },
+    },
+  },
+  {
+    name: 'unlog_habit',
+    description: 'Remove/unlog a habit (sun or meditation) for a date',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        date: { type: 'string', description: 'Date in YYYY-MM-DD format (defaults to today)' },
+        habit: { type: 'string', enum: ['sun', 'meditation'], description: 'Which habit to unlog' },
+      },
+      required: ['habit'],
+    },
+  },
+  {
+    name: 'get_habit_streak',
+    description: 'Get habit streak information and last 7 days',
+    inputSchema: {
+      type: 'object',
+      properties: {},
+    },
+  },
+  // Diet focus tools
+  {
+    name: 'get_diet_focus_settings',
+    description: 'Get diet focus settings (testosterone/NO support enabled, targets)',
+    inputSchema: {
+      type: 'object',
+      properties: {},
+    },
+  },
+  {
+    name: 'update_diet_focus_settings',
+    description: 'Update diet focus settings',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        enabled: { type: 'boolean', description: 'Enable diet focus features' },
+        testosterone_support: { type: 'boolean', description: 'Enable testosterone support tracking' },
+        nitric_oxide_support: { type: 'boolean', description: 'Enable nitric oxide support tracking' },
+        fat_target_min: { type: 'number', description: 'Minimum daily fat target in grams' },
+        fat_target_max: { type: 'number', description: 'Maximum daily fat target in grams' },
+        nitrate_veg_cups_target: { type: 'number', description: 'Target cups of nitrate vegetables per day' },
+      },
+    },
+  },
+  {
+    name: 'get_diet_focus_progress',
+    description: 'Get daily diet focus progress (which food groups have been hit)',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        date: { type: 'string', description: 'Date in YYYY-MM-DD format (defaults to today)' },
+      },
+    },
+  },
+  {
+    name: 'get_diet_suggestions',
+    description: 'Get diet focus suggestions based on what is missing today',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        date: { type: 'string', description: 'Date in YYYY-MM-DD format (defaults to today)' },
+      },
+    },
+  },
+  // Notification tools
+  {
+    name: 'get_notification_settings',
+    description: 'Get notification/reminder settings',
+    inputSchema: {
+      type: 'object',
+      properties: {},
+    },
+  },
+  {
+    name: 'update_notification_settings',
+    description: 'Update notification/reminder settings',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        enabled: { type: 'boolean', description: 'Master enable/disable for notifications' },
+        quiet_hours_start: { type: 'string', description: 'Quiet hours start time (HH:MM)' },
+        quiet_hours_end: { type: 'string', description: 'Quiet hours end time (HH:MM)' },
+        morning_routine_enabled: { type: 'boolean', description: 'Enable morning routine reminder' },
+        morning_routine_time: { type: 'string', description: 'Morning routine reminder time (HH:MM)' },
+        morning_routine_days: { type: 'string', description: 'Days for morning reminder (0=Sun, comma-separated)' },
+        workout_reminder_enabled: { type: 'boolean', description: 'Enable workout reminder' },
+        workout_reminder_time: { type: 'string', description: 'Workout reminder time (HH:MM)' },
+        protein_reminder_enabled: { type: 'boolean', description: 'Enable protein check reminder' },
+        protein_reminder_time: { type: 'string', description: 'Protein reminder time (HH:MM)' },
+        skate_reminder_enabled: { type: 'boolean', description: 'Enable skate training reminder' },
+        skate_reminder_time: { type: 'string', description: 'Skate reminder time (HH:MM)' },
+      },
+    },
+  },
+  {
+    name: 'send_notification',
+    description: 'Send a push notification to the user immediately',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        title: { type: 'string', description: 'Notification title' },
+        body: { type: 'string', description: 'Notification body text' },
+        tag: { type: 'string', description: 'Optional tag to group notifications' },
+      },
+      required: ['title', 'body'],
+    },
+  },
+  {
+    name: 'get_timezone',
+    description: 'Get the user\'s configured timezone',
+    inputSchema: {
+      type: 'object',
+      properties: {},
+    },
+  },
+  {
+    name: 'set_timezone',
+    description: 'Set the user\'s timezone',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        timezone: { type: 'string', description: 'IANA timezone (e.g., America/New_York, America/Denver)' },
+      },
+      required: ['timezone'],
+    },
+  },
+  // Existing food tools
   {
     name: 'search_food',
     description: 'Search for foods by name or barcode. Returns matching foods from USDA database and custom foods.',
@@ -316,6 +479,52 @@ async function handleToolsCall(profileId, params) {
   let result;
   
   switch (name) {
+    // Habit tools
+    case 'get_habit_status':
+      result = await getHabitStatus(profileId, args);
+      break;
+    case 'log_morning_sun':
+      result = await logMorningSun(profileId, args);
+      break;
+    case 'log_meditation':
+      result = await logMeditation(profileId, args);
+      break;
+    case 'unlog_habit':
+      result = await unlogHabit(profileId, args);
+      break;
+    case 'get_habit_streak':
+      result = await getHabitStreak(profileId, args);
+      break;
+    // Diet focus tools
+    case 'get_diet_focus_settings':
+      result = await getDietFocusSettings(profileId, args);
+      break;
+    case 'update_diet_focus_settings':
+      result = await updateDietFocusSettings(profileId, args);
+      break;
+    case 'get_diet_focus_progress':
+      result = await getDietFocusProgress(profileId, args);
+      break;
+    case 'get_diet_suggestions':
+      result = await getDietSuggestions(profileId, args);
+      break;
+    // Notification tools
+    case 'get_notification_settings':
+      result = await getNotificationSettings(profileId, args);
+      break;
+    case 'update_notification_settings':
+      result = await updateNotificationSettings(profileId, args);
+      break;
+    case 'send_notification':
+      result = await sendNotification(profileId, args);
+      break;
+    case 'get_timezone':
+      result = await getTimezone(profileId, args);
+      break;
+    case 'set_timezone':
+      result = await setTimezone(profileId, args);
+      break;
+    // Food tools
     case 'search_food':
       result = await searchFood(profileId, args);
       break;
@@ -548,6 +757,9 @@ async function logFood(profileId, params) {
     'UPDATE daily_logs SET foods = $1, updated_at = CURRENT_TIMESTAMP WHERE profile_id = $2 AND date = $3',
     [JSON.stringify(foods), profileId, logDate]
   );
+  syncDietFocusFromFoods(profileId, logDate, foods).catch((err) => {
+    console.error('Diet focus sync failed:', err.message);
+  });
   
   return {
     logged: foodEntry,
@@ -680,6 +892,9 @@ async function updateFoodEntry(profileId, params) {
     'UPDATE daily_logs SET foods = $1, updated_at = CURRENT_TIMESTAMP WHERE profile_id = $2 AND date = $3',
     [JSON.stringify(foods), profileId, date]
   );
+  syncDietFocusFromFoods(profileId, date, foods).catch((err) => {
+    console.error('Diet focus sync failed:', err.message);
+  });
   
   return { updated: entry, date, index: entry_index };
 }
@@ -720,6 +935,9 @@ async function deleteFoodEntry(profileId, params) {
     'UPDATE daily_logs SET foods = $1, updated_at = CURRENT_TIMESTAMP WHERE profile_id = $2 AND date = $3',
     [JSON.stringify(foods), profileId, date]
   );
+  syncDietFocusFromFoods(profileId, date, foods).catch((err) => {
+    console.error('Diet focus sync failed:', err.message);
+  });
   
   return { deleted, date, remaining_entries: foods.length };
 }
@@ -891,6 +1109,470 @@ function calculateFactor(amount, unit, servingSize, servingUnit) {
   const servingG = toGrams(servingSize, su);
   
   return servingG > 0 ? amountG / servingG : 0;
+}
+
+// Helper functions for habits and notifications
+async function getProfileTimezone(profileId) {
+  const result = await pool.query('SELECT timezone FROM profiles WHERE id = $1', [profileId]);
+  return result.rows[0]?.timezone || 'America/Denver';
+}
+
+function getTodayInTimezone(timezone) {
+  const d = new Date();
+  const formatter = new Intl.DateTimeFormat('en-CA', { timeZone: timezone, year: 'numeric', month: '2-digit', day: '2-digit' });
+  return formatter.format(d);
+}
+
+// Habit tool implementations
+async function getHabitStatus(profileId, params) {
+  const { date } = params || {};
+  const timezone = await getProfileTimezone(profileId);
+  const targetDate = date || getTodayInTimezone(timezone);
+  
+  const result = await pool.query(
+    `SELECT * FROM daily_habits WHERE profile_id = $1 AND date = $2`,
+    [profileId, targetDate]
+  );
+  
+  if (result.rows.length === 0) {
+    return {
+      date: targetDate,
+      sun_completed: false,
+      sun_completed_at: null,
+      meditation_completed: false,
+      meditation_completed_at: null,
+      both_completed: false,
+    };
+  }
+  
+  const h = result.rows[0];
+  return {
+    date: h.date,
+    sun_completed: h.sun_completed,
+    sun_completed_at: h.sun_completed_at,
+    sun_duration_minutes: h.sun_duration_minutes,
+    meditation_completed: h.meditation_completed,
+    meditation_completed_at: h.meditation_completed_at,
+    meditation_duration_minutes: h.meditation_duration_minutes,
+    both_completed: h.sun_completed && h.meditation_completed,
+    notes: h.notes,
+  };
+}
+
+async function logMorningSun(profileId, params) {
+  const { date, completed = true, duration_minutes = 30 } = params || {};
+  const timezone = await getProfileTimezone(profileId);
+  const targetDate = date || getTodayInTimezone(timezone);
+  const now = new Date();
+  
+  const result = await pool.query(
+    `INSERT INTO daily_habits (profile_id, date, sun_completed, sun_completed_at, sun_duration_minutes)
+     VALUES ($1, $2, $3, $4, $5)
+     ON CONFLICT (profile_id, date) DO UPDATE SET
+       sun_completed = $3,
+       sun_completed_at = CASE WHEN $3 = TRUE THEN $4 ELSE NULL END,
+       sun_duration_minutes = $5,
+       updated_at = CURRENT_TIMESTAMP
+     RETURNING *`,
+    [profileId, targetDate, completed, completed ? now : null, duration_minutes]
+  );
+  
+  const h = result.rows[0];
+  return {
+    date: h.date,
+    sun_completed: h.sun_completed,
+    sun_completed_at: h.sun_completed_at,
+    sun_duration_minutes: h.sun_duration_minutes,
+    message: completed ? 'Morning sun logged!' : 'Morning sun unmarked',
+  };
+}
+
+async function logMeditation(profileId, params) {
+  const { date, completed = true, duration_minutes } = params || {};
+  const timezone = await getProfileTimezone(profileId);
+  const targetDate = date || getTodayInTimezone(timezone);
+  const now = new Date();
+  
+  const result = await pool.query(
+    `INSERT INTO daily_habits (profile_id, date, meditation_completed, meditation_completed_at, meditation_duration_minutes)
+     VALUES ($1, $2, $3, $4, $5)
+     ON CONFLICT (profile_id, date) DO UPDATE SET
+       meditation_completed = $3,
+       meditation_completed_at = CASE WHEN $3 = TRUE THEN $4 ELSE NULL END,
+       meditation_duration_minutes = COALESCE($5, daily_habits.meditation_duration_minutes),
+       updated_at = CURRENT_TIMESTAMP
+     RETURNING *`,
+    [profileId, targetDate, completed, completed ? now : null, duration_minutes ?? null]
+  );
+  
+  const h = result.rows[0];
+  return {
+    date: h.date,
+    meditation_completed: h.meditation_completed,
+    meditation_completed_at: h.meditation_completed_at,
+    meditation_duration_minutes: h.meditation_duration_minutes,
+    message: completed ? 'Meditation logged!' : 'Meditation unmarked',
+  };
+}
+
+async function unlogHabit(profileId, params) {
+  const { date, habit } = params || {};
+  if (!habit || !['sun', 'meditation'].includes(habit)) {
+    throw new Error('habit must be "sun" or "meditation"');
+  }
+  
+  const timezone = await getProfileTimezone(profileId);
+  const targetDate = date || getTodayInTimezone(timezone);
+  
+  if (habit === 'sun') {
+    await pool.query(
+      `UPDATE daily_habits SET sun_completed = FALSE, sun_completed_at = NULL, updated_at = CURRENT_TIMESTAMP
+       WHERE profile_id = $1 AND date = $2`,
+      [profileId, targetDate]
+    );
+  } else {
+    await pool.query(
+      `UPDATE daily_habits SET meditation_completed = FALSE, meditation_completed_at = NULL, updated_at = CURRENT_TIMESTAMP
+       WHERE profile_id = $1 AND date = $2`,
+      [profileId, targetDate]
+    );
+  }
+  
+  return { date: targetDate, habit, unlogged: true, message: `${habit} unlogged for ${targetDate}` };
+}
+
+async function getHabitStreak(profileId, params) {
+  const timezone = await getProfileTimezone(profileId);
+  const today = getTodayInTimezone(timezone);
+  
+  const result = await pool.query(
+    `SELECT date, sun_completed, meditation_completed 
+     FROM daily_habits 
+     WHERE profile_id = $1 AND date <= $2 
+     ORDER BY date DESC 
+     LIMIT 90`,
+    [profileId, today]
+  );
+  
+  let currentStreak = 0;
+  let streakBroken = false;
+  
+  const startDate = new Date(today);
+  for (let i = 0; i < 90; i++) {
+    const checkDate = new Date(startDate);
+    checkDate.setDate(startDate.getDate() - i);
+    const dateStr = checkDate.toISOString().split('T')[0];
+    
+    const habit = result.rows.find(r => r.date.toISOString().split('T')[0] === dateStr);
+    const completed = habit && habit.sun_completed && habit.meditation_completed;
+    
+    if (completed && !streakBroken) {
+      currentStreak++;
+    } else if (!completed && i > 0) {
+      streakBroken = true;
+    }
+  }
+  
+  const last7Days = [];
+  for (let i = 6; i >= 0; i--) {
+    const checkDate = new Date(today);
+    checkDate.setDate(new Date(today).getDate() - i);
+    const dateStr = checkDate.toISOString().split('T')[0];
+    const habit = result.rows.find(r => r.date.toISOString().split('T')[0] === dateStr);
+    last7Days.push({
+      date: dateStr,
+      sun: habit?.sun_completed || false,
+      meditation: habit?.meditation_completed || false,
+      both: (habit?.sun_completed && habit?.meditation_completed) || false,
+    });
+  }
+  
+  return { current_streak: currentStreak, last_7_days: last7Days };
+}
+
+// Diet focus tool implementations
+async function getDietFocusSettings(profileId, params) {
+  const result = await pool.query(
+    `SELECT * FROM diet_focus_settings WHERE profile_id = $1`,
+    [profileId]
+  );
+  
+  if (result.rows.length === 0) {
+    return {
+      enabled: true,
+      testosterone_support: true,
+      nitric_oxide_support: true,
+      fat_target_min: 60,
+      fat_target_max: 75,
+      nitrate_veg_cups_target: 2.5,
+    };
+  }
+  
+  const s = result.rows[0];
+  return {
+    enabled: s.enabled,
+    testosterone_support: s.testosterone_support,
+    nitric_oxide_support: s.nitric_oxide_support,
+    fat_target_min: parseFloat(s.fat_target_min),
+    fat_target_max: parseFloat(s.fat_target_max),
+    nitrate_veg_cups_target: parseFloat(s.nitrate_veg_cups_target),
+  };
+}
+
+async function updateDietFocusSettings(profileId, params) {
+  const {
+    enabled, testosterone_support, nitric_oxide_support,
+    fat_target_min, fat_target_max, nitrate_veg_cups_target
+  } = params || {};
+  
+  const result = await pool.query(
+    `INSERT INTO diet_focus_settings (
+      profile_id, enabled, testosterone_support, nitric_oxide_support,
+      fat_target_min, fat_target_max, nitrate_veg_cups_target
+    ) VALUES ($1, $2, $3, $4, $5, $6, $7)
+    ON CONFLICT (profile_id) DO UPDATE SET
+      enabled = COALESCE($2, diet_focus_settings.enabled),
+      testosterone_support = COALESCE($3, diet_focus_settings.testosterone_support),
+      nitric_oxide_support = COALESCE($4, diet_focus_settings.nitric_oxide_support),
+      fat_target_min = COALESCE($5, diet_focus_settings.fat_target_min),
+      fat_target_max = COALESCE($6, diet_focus_settings.fat_target_max),
+      nitrate_veg_cups_target = COALESCE($7, diet_focus_settings.nitrate_veg_cups_target),
+      updated_at = CURRENT_TIMESTAMP
+    RETURNING *`,
+    [profileId, enabled ?? null, testosterone_support ?? null, nitric_oxide_support ?? null,
+     fat_target_min ?? null, fat_target_max ?? null, nitrate_veg_cups_target ?? null]
+  );
+  
+  const s = result.rows[0];
+  return {
+    updated: true,
+    enabled: s.enabled,
+    testosterone_support: s.testosterone_support,
+    nitric_oxide_support: s.nitric_oxide_support,
+    fat_target_min: parseFloat(s.fat_target_min),
+    fat_target_max: parseFloat(s.fat_target_max),
+    nitrate_veg_cups_target: parseFloat(s.nitrate_veg_cups_target),
+  };
+}
+
+async function getDietFocusProgress(profileId, params) {
+  const { date } = params || {};
+  const timezone = await getProfileTimezone(profileId);
+  const targetDate = date || getTodayInTimezone(timezone);
+  
+  const result = await pool.query(
+    `SELECT * FROM daily_diet_focus WHERE profile_id = $1 AND date = $2`,
+    [profileId, targetDate]
+  );
+  
+  const p = result.rows[0] || {};
+  return {
+    date: targetDate,
+    zinc_sources: p.zinc_sources || 0,
+    vitamin_d_sources: p.vitamin_d_sources || 0,
+    magnesium_sources: p.magnesium_sources || 0,
+    healthy_fats: p.healthy_fats || 0,
+    nitrate_vegetables: p.nitrate_vegetables || 0,
+    citrulline_sources: p.citrulline_sources || 0,
+    garlic_berries: p.garlic_berries || 0,
+    total_fat_grams: parseFloat(p.total_fat_grams) || 0,
+  };
+}
+
+async function getDietSuggestions(profileId, params) {
+  const { date } = params || {};
+  const timezone = await getProfileTimezone(profileId);
+  const targetDate = date || getTodayInTimezone(timezone);
+  
+  const progressResult = await pool.query(
+    `SELECT * FROM daily_diet_focus WHERE profile_id = $1 AND date = $2`,
+    [profileId, targetDate]
+  );
+  
+  const p = progressResult.rows[0] || {};
+  const suggestions = [];
+  
+  if ((p.zinc_sources || 0) < 1) suggestions.push('Add zinc: beef, chicken, eggs, or pumpkin seeds');
+  if ((p.vitamin_d_sources || 0) < 1) suggestions.push('Add vitamin D: salmon, sardines, or eggs');
+  if ((p.magnesium_sources || 0) < 1) suggestions.push('Add magnesium: pumpkin seeds, almonds, spinach, or dark chocolate');
+  if ((p.healthy_fats || 0) < 1) suggestions.push('Add healthy fats: olive oil, avocado, or salmon');
+  if ((p.nitrate_vegetables || 0) < 1) suggestions.push('Add nitrate veggies: arugula, spinach, beets, or celery (aim for 2-3 cups)');
+  if ((p.citrulline_sources || 0) < 1) suggestions.push('Add citrulline: watermelon');
+  if ((p.garlic_berries || 0) < 1) suggestions.push('Add garlic or berries');
+  
+  return { date: targetDate, suggestions, missing_groups: suggestions.length };
+}
+
+// Notification tool implementations
+async function getNotificationSettings(profileId, params) {
+  const result = await pool.query(
+    `SELECT * FROM notification_settings WHERE profile_id = $1`,
+    [profileId]
+  );
+  
+  if (result.rows.length === 0) {
+    return {
+      enabled: false,
+      quiet_hours_start: '22:00',
+      quiet_hours_end: '07:00',
+      morning_routine_enabled: true,
+      morning_routine_time: '07:00',
+      morning_routine_days: '0,1,2,3,4,5,6',
+      workout_reminder_enabled: false,
+      workout_reminder_time: '17:00',
+      protein_reminder_enabled: false,
+      protein_reminder_time: '20:00',
+      skate_reminder_enabled: false,
+      skate_reminder_time: '08:00',
+    };
+  }
+  
+  const s = result.rows[0];
+  return {
+    enabled: s.enabled,
+    quiet_hours_start: s.quiet_hours_start,
+    quiet_hours_end: s.quiet_hours_end,
+    morning_routine_enabled: s.morning_routine_enabled,
+    morning_routine_time: s.morning_routine_time,
+    morning_routine_days: s.morning_routine_days,
+    workout_reminder_enabled: s.workout_reminder_enabled,
+    workout_reminder_time: s.workout_reminder_time,
+    protein_reminder_enabled: s.protein_reminder_enabled,
+    protein_reminder_time: s.protein_reminder_time,
+    skate_reminder_enabled: s.skate_reminder_enabled,
+    skate_reminder_time: s.skate_reminder_time,
+  };
+}
+
+async function updateNotificationSettings(profileId, params) {
+  const {
+    enabled, quiet_hours_start, quiet_hours_end,
+    morning_routine_enabled, morning_routine_time, morning_routine_days,
+    workout_reminder_enabled, workout_reminder_time,
+    protein_reminder_enabled, protein_reminder_time,
+    skate_reminder_enabled, skate_reminder_time
+  } = params || {};
+  
+  const result = await pool.query(
+    `INSERT INTO notification_settings (
+      profile_id, enabled, quiet_hours_start, quiet_hours_end,
+      morning_routine_enabled, morning_routine_time, morning_routine_days,
+      workout_reminder_enabled, workout_reminder_time,
+      protein_reminder_enabled, protein_reminder_time,
+      skate_reminder_enabled, skate_reminder_time
+    ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+    ON CONFLICT (profile_id) DO UPDATE SET
+      enabled = COALESCE($2, notification_settings.enabled),
+      quiet_hours_start = COALESCE($3, notification_settings.quiet_hours_start),
+      quiet_hours_end = COALESCE($4, notification_settings.quiet_hours_end),
+      morning_routine_enabled = COALESCE($5, notification_settings.morning_routine_enabled),
+      morning_routine_time = COALESCE($6, notification_settings.morning_routine_time),
+      morning_routine_days = COALESCE($7, notification_settings.morning_routine_days),
+      workout_reminder_enabled = COALESCE($8, notification_settings.workout_reminder_enabled),
+      workout_reminder_time = COALESCE($9, notification_settings.workout_reminder_time),
+      protein_reminder_enabled = COALESCE($10, notification_settings.protein_reminder_enabled),
+      protein_reminder_time = COALESCE($11, notification_settings.protein_reminder_time),
+      skate_reminder_enabled = COALESCE($12, notification_settings.skate_reminder_enabled),
+      skate_reminder_time = COALESCE($13, notification_settings.skate_reminder_time),
+      updated_at = CURRENT_TIMESTAMP
+    RETURNING *`,
+    [profileId, enabled ?? null, quiet_hours_start ?? null, quiet_hours_end ?? null,
+     morning_routine_enabled ?? null, morning_routine_time ?? null, morning_routine_days ?? null,
+     workout_reminder_enabled ?? null, workout_reminder_time ?? null,
+     protein_reminder_enabled ?? null, protein_reminder_time ?? null,
+     skate_reminder_enabled ?? null, skate_reminder_time ?? null]
+  );
+  
+  const s = result.rows[0];
+  return {
+    updated: true,
+    enabled: s.enabled,
+    morning_routine_enabled: s.morning_routine_enabled,
+    morning_routine_time: s.morning_routine_time,
+    workout_reminder_enabled: s.workout_reminder_enabled,
+    protein_reminder_enabled: s.protein_reminder_enabled,
+    skate_reminder_enabled: s.skate_reminder_enabled,
+  };
+}
+
+async function sendNotification(profileId, params) {
+  const { title, body, tag } = params || {};
+  
+  if (!title || !body) {
+    throw new Error('title and body are required');
+  }
+  
+  const webpush = await import('web-push');
+  const VAPID_PUBLIC_KEY = process.env.VAPID_PUBLIC_KEY;
+  const VAPID_PRIVATE_KEY = process.env.VAPID_PRIVATE_KEY;
+  const VAPID_SUBJECT = process.env.VAPID_SUBJECT || 'mailto:support@fit.brianfloyd.me';
+  
+  if (!VAPID_PUBLIC_KEY || !VAPID_PRIVATE_KEY) {
+    throw new Error('Push notifications not configured. Set VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY.');
+  }
+  
+  webpush.default.setVapidDetails(VAPID_SUBJECT, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY);
+  
+  const subsResult = await pool.query(
+    `SELECT endpoint, p256dh, auth FROM push_subscriptions WHERE profile_id = $1`,
+    [profileId]
+  );
+  
+  if (subsResult.rows.length === 0) {
+    throw new Error('No push subscriptions found. User needs to enable notifications in the app first.');
+  }
+  
+  const payload = JSON.stringify({
+    title,
+    body,
+    icon: '/icon-192x192.png',
+    badge: '/icon-192x192.png',
+    tag: tag || 'mcp-notification',
+    data: { type: 'mcp', timestamp: Date.now() },
+  });
+  
+  let sent = 0;
+  let failed = 0;
+  
+  for (const sub of subsResult.rows) {
+    try {
+      await webpush.default.sendNotification({
+        endpoint: sub.endpoint,
+        keys: { p256dh: sub.p256dh, auth: sub.auth },
+      }, payload);
+      sent++;
+    } catch (error) {
+      failed++;
+      if (error.statusCode === 404 || error.statusCode === 410) {
+        await pool.query(`DELETE FROM push_subscriptions WHERE endpoint = $1`, [sub.endpoint]);
+      }
+    }
+  }
+  
+  return { sent, failed, message: `Notification sent to ${sent} device(s)` };
+}
+
+async function getTimezone(profileId, params) {
+  const timezone = await getProfileTimezone(profileId);
+  return { timezone };
+}
+
+async function setTimezone(profileId, params) {
+  const { timezone } = params || {};
+  
+  if (!timezone) {
+    throw new Error('timezone is required');
+  }
+  
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone: timezone });
+  } catch (e) {
+    throw new Error('Invalid timezone. Use IANA format like America/New_York or America/Denver.');
+  }
+  
+  await pool.query(`UPDATE profiles SET timezone = $1 WHERE id = $2`, [timezone, profileId]);
+  
+  return { timezone, message: `Timezone updated to ${timezone}` };
 }
 
 export default router;

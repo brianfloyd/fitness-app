@@ -1,6 +1,7 @@
 <script>
   import GeneralSettings from './GeneralSettings.svelte';
   import AddDeviceSettings from './AddDeviceSettings.svelte';
+  import NotificationSettings from './NotificationSettings.svelte';
   import { currentUser } from './userStore.js';
 
   let currentSection = null;
@@ -11,6 +12,7 @@
 
   const sections = [
     { id: 'general', label: 'General', icon: 'settings' },
+    { id: 'notifications', label: 'Notifications', icon: 'bell' },
     { id: 'devices', label: 'Add Device', icon: 'device' },
   ];
 
@@ -83,6 +85,14 @@
         <h2>General</h2>
       </div>
       <GeneralSettings />
+    {:else if currentSection === 'notifications'}
+      <div class="settings-subheader">
+        <button type="button" class="back-btn" on:click={goBack} aria-label="Back to settings">
+          ‹
+        </button>
+        <h2>Notifications</h2>
+      </div>
+      <NotificationSettings />
     {:else if currentSection === 'devices'}
       <div class="settings-subheader">
         <button type="button" class="back-btn" on:click={goBack} aria-label="Back to settings">
