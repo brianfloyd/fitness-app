@@ -374,3 +374,149 @@ export async function chatWithCoach(message, contextDays = 14) {
   ensureOk(response);
   return response.json();
 }
+
+// Habits API
+export async function getHabits(date = null) {
+  const params = date ? `?date=${date}` : '';
+  const response = await fetchWithProfile(`${API_BASE}/habits${params}`);
+  ensureOk(response);
+  return response.json();
+}
+
+export async function saveHabits(data) {
+  const response = await fetchWithProfile(`${API_BASE}/habits`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(data),
+  });
+  ensureOk(response);
+  return response.json();
+}
+
+export async function deleteHabit(habit, date = null) {
+  const response = await fetchWithProfile(`${API_BASE}/habits`, {
+    method: 'DELETE',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ habit, date }),
+  });
+  ensureOk(response);
+  return response.json();
+}
+
+export async function getHabitStreak() {
+  const response = await fetchWithProfile(`${API_BASE}/habits/streak`);
+  ensureOk(response);
+  return response.json();
+}
+
+// Diet Focus API
+export async function getDietFocusSettings() {
+  const response = await fetchWithProfile(`${API_BASE}/diet-focus/settings`);
+  ensureOk(response);
+  return response.json();
+}
+
+export async function saveDietFocusSettings(settings) {
+  const response = await fetchWithProfile(`${API_BASE}/diet-focus/settings`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(settings),
+  });
+  ensureOk(response);
+  return response.json();
+}
+
+export async function getDietFocusProgress(date = null) {
+  const params = date ? `?date=${date}` : '';
+  const response = await fetchWithProfile(`${API_BASE}/diet-focus/progress${params}`);
+  ensureOk(response);
+  return response.json();
+}
+
+export async function getDietFocusSuggestions(date = null) {
+  const params = date ? `?date=${date}` : '';
+  const response = await fetchWithProfile(`${API_BASE}/diet-focus/suggestions${params}`);
+  ensureOk(response);
+  return response.json();
+}
+
+export async function getFoodFocusTags() {
+  const response = await fetchWithProfile(`${API_BASE}/diet-focus/tags`);
+  ensureOk(response);
+  return response.json();
+}
+
+export async function categorizeFoodForFocus(foodName) {
+  const response = await fetchWithProfile(`${API_BASE}/diet-focus/categorize?food_name=${encodeURIComponent(foodName)}`);
+  ensureOk(response);
+  return response.json();
+}
+
+// Notifications API
+export async function getVapidPublicKey() {
+  const response = await fetchWithProfile(`${API_BASE}/notifications/vapid-public-key`);
+  if (!response.ok) return null;
+  return response.json();
+}
+
+export async function getNotificationSettings() {
+  const response = await fetchWithProfile(`${API_BASE}/notifications/settings`);
+  ensureOk(response);
+  return response.json();
+}
+
+export async function saveNotificationSettings(settings) {
+  const response = await fetchWithProfile(`${API_BASE}/notifications/settings`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(settings),
+  });
+  ensureOk(response);
+  return response.json();
+}
+
+export async function subscribeToPush(subscription) {
+  const response = await fetchWithProfile(`${API_BASE}/notifications/subscribe`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ subscription }),
+  });
+  ensureOk(response);
+  return response.json();
+}
+
+export async function unsubscribeFromPush(endpoint = null) {
+  const response = await fetchWithProfile(`${API_BASE}/notifications/unsubscribe`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ endpoint }),
+  });
+  ensureOk(response);
+  return response.json();
+}
+
+export async function testNotification(title = null, body = null) {
+  const response = await fetchWithProfile(`${API_BASE}/notifications/test`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ title, body }),
+  });
+  ensureOk(response);
+  return response.json();
+}
+
+export async function getTimezone() {
+  const response = await fetchWithProfile(`${API_BASE}/notifications/timezone`);
+  ensureOk(response);
+  return response.json();
+}
+
+export async function setTimezone(timezone) {
+  const response = await fetchWithProfile(`${API_BASE}/notifications/timezone`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ timezone }),
+  });
+  ensureOk(response);
+  return response.json();
+}

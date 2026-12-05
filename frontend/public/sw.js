@@ -1,6 +1,6 @@
 // Service Worker for Fit MyAIWay PWA
-const CACHE_NAME = 'fitness-daily-log-v1';
-const RUNTIME_CACHE = 'fitness-runtime-v1';
+const CACHE_NAME = 'fitness-daily-log-v2';
+const RUNTIME_CACHE = 'fitness-runtime-v2';
 
 // Detect if we're in development mode
 const isDevelopment = self.location.hostname === 'localhost' || 
@@ -185,5 +185,103 @@ self.addEventListener('fetch', (event) => {
           return new Response('Not found', { status: 404 });
         });
       })
+  );
+});
+
+// Push notification event handler
+self.addEventListener('push', (event) => {
+  console.log('[Service Worker] Push notification received');
+  
+  let data = {
+    title: 'Fit MyAIWay',
+    body: 'You have a new notification',
+    icon: '/icon-192x192.png',
+    badge: '/icon-192x192.png',
+    tag: 'default',
+  };
+  
+  try {
+    if (event.data) {
+      const payload = event.data.json();
+      data = {
+        title: payload.title || data.title,
+        body: payload.body || data.body,
+        icon: payload.icon || data.icon,
+        badge: payload.badge || data.badge,
+        tag: payload.tag || data.tag,
+        data: payload.data || {},
+      };
+    }
+  } catch (e) {
+    console.warn('[Service Worker] Error parsing push data:', e);
+    if (event.data) {
+      data.body = event.data.text();
+    }
+  }
+  
+  const options = {
+    body: data.body,
+    icon: data.icon,
+    badge: data.badge,
+    tag: data.tag,
+    data: data.data,
+    vibrate: [100, 50, 100],
+    requireInteraction: false,
+    actions: [
+      { action: 'open', title: 'Open App' },
+      { action: 'dismiss', title: 'Dismiss' },
+    ],
+  };
+  
+  event.waitUntil(
+    self.registration.showNotification(data.title, options)
+  );
+});
+
+// Notification click event handler
+self.addEventListener('notificationclick', (event) => {
+  console.log('[Service Worker] Notification clicked:', event.action);
+  
+  event.notification.close();
+  
+  if (event.action === 'dismiss') {
+    return;
+  }
+  
+  // Open the app
+  event.waitUntil(
+    clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windowClients) => {
+      // Check if there's already a window open
+      for (const client of windowClients) {
+        if (client.url.includes(self.registration.scope) && 'focus' in client) {
+          return client.focus();
+        }
+      }
+      // If no window is open, open a new one
+      if (clients.openWindow) {
+        return clients.openWindow('/');
+      }
+    })
+  );
+});
+
+// Push subscription change event handler
+self.addEventListener('pushsubscriptionchange', (event) => {
+  console.log('[Service Worker] Push subscription changed');
+  
+  event.waitUntil(
+    self.registration.pushManager.subscribe({
+      userVisibleOnly: true,
+      applicationServerKey: event.oldSubscription?.options?.applicationServerKey
+    }).then((subscription) => {
+      // Re-subscribe with the server
+      return fetch('/api/notifications/subscribe', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ subscription: subscription.toJSON() }),
+      });
+    }).catch((error) => {
+      console.error('[Service Worker] Failed to resubscribe:', error);
+    })
   );
 });
